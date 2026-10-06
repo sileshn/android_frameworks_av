@@ -212,6 +212,11 @@ status_t Camera3Device::initializeCommonLocked(sp<CameraProviderManager> manager
         }
     }
 
+    camera_metadata_entry_t availableAfModes = mDeviceInfo.find(
+            ANDROID_CONTROL_AF_AVAILABLE_MODES);
+    mFixedFocus = availableAfModes.count == 0 || (availableAfModes.count == 1 &&
+            availableAfModes.data.u8[0] == ANDROID_CONTROL_AF_MODE_OFF);
+
     camera_metadata_entry_t availableSettingsOverrides = mDeviceInfo.find(
             ANDROID_CONTROL_AVAILABLE_SETTINGS_OVERRIDES);
     for (size_t i = 0; i < availableSettingsOverrides.count; i++) {
@@ -4176,6 +4181,23 @@ status_t Camera3Device::RequestThread::prepareHalRequests() {
                     "(capture request %d, HAL device: %s (%d)",
                     halRequest->frame_number, strerror(-res), res);
             return INVALID_OPERATION;
+        }
+
+        // Apps still send AF modes and triggers to fixed focus cameras, which
+        // they should ignore but some HALs stall on. Keep AF off for them.
+        sp<Camera3Device> device = mParent.promote();
+        if (device != nullptr && device->mFixedFocus) {
+            CameraMetadata &settings = captureRequest->mSettingsList.begin()->metadata;
+            camera_metadata_entry afMode = settings.find(ANDROID_CONTROL_AF_MODE);
+            if (afMode.count > 0 && afMode.data.u8[0] != ANDROID_CONTROL_AF_MODE_OFF) {
+                const uint8_t afModeOff = ANDROID_CONTROL_AF_MODE_OFF;
+                settings.update(ANDROID_CONTROL_AF_MODE, &afModeOff, 1);
+            }
+            camera_metadata_entry afTrigger = settings.find(ANDROID_CONTROL_AF_TRIGGER);
+            if (afTrigger.count > 0 && afTrigger.data.u8[0] != ANDROID_CONTROL_AF_TRIGGER_IDLE) {
+                const uint8_t afTriggerIdle = ANDROID_CONTROL_AF_TRIGGER_IDLE;
+                settings.update(ANDROID_CONTROL_AF_TRIGGER, &afTriggerIdle, 1);
+            }
         }
 
         int triggerCount = res;

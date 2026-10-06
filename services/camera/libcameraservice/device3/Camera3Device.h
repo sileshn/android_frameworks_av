@@ -1647,6 +1647,8 @@ class Camera3Device :
 
     // Whether the HAL supports camera muting via test pattern
     bool mSupportCameraMute = false;
+    // Whether the camera is fixed focus, it only lists AF_MODE_OFF
+    bool mFixedFocus = false;
     // Whether the HAL supports SOLID_COLOR or BLACK if mSupportCameraMute is true
     bool mSupportTestPatternSolidColor = false;
     // Whether the HAL supports zoom settings override
