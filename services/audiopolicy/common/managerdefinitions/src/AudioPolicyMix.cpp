@@ -51,6 +51,13 @@ bool isCriterionMatched(const AudioMixMatchCriterion& criterion,
     uint32_t ruleWithoutExclusion = criterion.mRule & ~RULE_EXCLUSION_MASK;
     switch(ruleWithoutExclusion) {
         case RULE_MATCH_ATTRIBUTE_USAGE:
+            // USAGE_UNKNOWN is routed via STRATEGY_MEDIA by the engine; treat it as
+            // MEDIA for mix matching too, so projection mixes (Android Auto) catch
+            // players such as WhatsApp voice notes that leave the usage unset.
+            if (criterion.mValue.mUsage == AUDIO_USAGE_MEDIA &&
+                    attr.usage == AUDIO_USAGE_UNKNOWN) {
+                return true;
+            }
             return criterion.mValue.mUsage == attr.usage;
         case RULE_MATCH_ATTRIBUTE_CAPTURE_PRESET:
             return criterion.mValue.mSource == attr.source;
